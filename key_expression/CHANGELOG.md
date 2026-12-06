@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- BREAKING: `Xpriv` and `XprivParts` no longer implement `Copy`; clone an owned value explicitly
+  when it must be retained.
 - BREAKING: Remove `bip32::KeySource` in favor of `bip32::KeyOrigin`. Replace `(fingerprint, path)`
   construction with `KeyOrigin { fingerprint, path }` and `.0`/`.1` access with `.fingerprint`/`.path`.
   The serde tuple representation is unchanged.
