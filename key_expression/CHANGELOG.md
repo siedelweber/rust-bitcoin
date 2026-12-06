@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- BREAKING: `Xpriv` no longer implements `Display`; use `fmt_base58` or `to_base58` for an
+  explicit private-key export. Its serde string is unchanged. `Xpriv`, `XprivParts`, and `Bip32Seed`
+  print a constant `Debug`.
 - BREAKING: `Xpriv` and `XprivParts` no longer implement `Copy`; clone an owned value explicitly
   when it must be retained.
 - BREAKING: Remove `bip32::KeySource` in favor of `bip32::KeyOrigin`. Replace `(fingerprint, path)`

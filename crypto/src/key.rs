@@ -181,12 +181,18 @@ mod full_public_key {
 
 mod private_key {
     /// A Bitcoin ECDSA private key.
-    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[derive(Clone, PartialEq, Eq)]
     pub struct PrivateKey {
         /// Whether this private key should be serialized as compressed.
         compressed: bool,
         /// The actual ECDSA key.
         inner: secp256k1::SecretKey,
+    }
+
+    impl core::fmt::Debug for PrivateKey {
+        fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+            f.write_str("PrivateKey(<redacted>)")
+        }
     }
 
     impl PrivateKey {
@@ -1147,12 +1153,16 @@ impl PrivateKey {
 }
 
 /// A Bitcoin ECDSA private key with known network for WIF.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct WifKey {
     /// The actual key
     pub private_key: PrivateKey,
     /// The network kind on which this key should be used.
     pub network_kind: NetworkKind,
+}
+
+impl fmt::Debug for WifKey {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { f.write_str("WifKey(<redacted>)") }
 }
 
 impl WifKey {
@@ -1175,7 +1185,9 @@ impl WifKey {
         let mut ret = [0; 34];
         ret[0] = if self.network_kind.is_mainnet() { 128 } else { 239 };
 
-        ret[1..33].copy_from_slice(&self.private_key.to_secret_bytes()[..]);
+        let mut secret = self.private_key.to_secret_bytes();
+        ret[1..33].copy_from_slice(&secret);
+        secp256k1::ffi::non_secure_erase_impl(&mut secret, [0u8; 32]);
         let privkey = if self.private_key.compressed() {
             ret[33] = 1;
             base58::Base58CkString::encode(&ret[..])
@@ -1184,7 +1196,9 @@ impl WifKey {
             base58::Base58CkString::encode(&ret[..33])
                 .expect("payload has fixed 33 byte length")
         };
-        fmt.write_str(privkey.as_str())
+        let result = fmt.write_str(privkey.as_str());
+        secp256k1::ffi::non_secure_erase_impl(&mut ret, [0u8; 34]);
+        result
     }
 
     /// Gets the WIF encoding of this private key.
@@ -1210,38 +1224,49 @@ impl WifKey {
     ///   testnet.
     /// * [`FromWifError::FromSecretBytes`] if the decoded bytes do not parse as a [`PrivateKey`].
     pub fn from_wif(wif: &str) -> Result<Self, FromWifError> {
-        let (compressed, data) =
-            base58::decode_check_to_array::<33>(wif).map(|data| (false, data)).or_else(|_| {
-                let data =
-                    base58::decode_check_to_array::<34>(wif).map_err(FromWifError::Base58)?;
-                let (compressed_flag, data) = data.split_last::<33>();
-                if *compressed_flag != 1 {
-                    return Err(InvalidWifCompressionFlagError { invalid: *compressed_flag })
-                        .map_err(FromWifError::InvalidWifCompressionFlag);
-                }
-
-                Ok((true, *data))
-            })?;
-
-        let (network, key) = data.split_first();
-        let network = match *network {
-            128 => NetworkKind::Main,
-            239 => NetworkKind::Test,
-            invalid => {
-                return Err(InvalidAddressVersionError { invalid })
-                    .map_err(FromWifError::InvalidAddressVersion);
+        let (compressed, mut data) = if let Ok(data) = base58::decode_check_to_array::<33>(wif) {
+            (false, data)
+        } else {
+            let mut payload =
+                base58::decode_check_to_array::<34>(wif).map_err(FromWifError::Base58)?;
+            let (compressed_flag, key) = payload.split_last::<33>();
+            if *compressed_flag != 1 {
+                let error =
+                    FromWifError::InvalidWifCompressionFlag(InvalidWifCompressionFlagError {
+                        invalid: *compressed_flag,
+                    });
+                secp256k1::ffi::non_secure_erase_impl(&mut payload, [0u8; 34]);
+                return Err(error);
             }
+            let key = *key;
+            secp256k1::ffi::non_secure_erase_impl(&mut payload, [0u8; 34]);
+            (true, key)
         };
 
-        let sec_key = secp256k1::SecretKey::from_secret_bytes(*key)
-            .map_err(|_| FromSecretBytesErrorInner::InvalidSecretKey)
-            .map_err(FromSecretBytesError)
-            .map_err(FromWifError::FromSecretBytes)?;
-        let priv_key = match compressed {
-            true => PrivateKey::from_secp(sec_key),
-            false => PrivateKey::from_secp_uncompressed(sec_key),
-        };
-        Ok(Self::new(priv_key, network))
+        let result: Result<Self, FromWifError> = (|| {
+            let (network, key) = data.split_first();
+            let network = match *network {
+                128 => NetworkKind::Main,
+                239 => NetworkKind::Test,
+                invalid => {
+                    return Err(FromWifError::InvalidAddressVersion(InvalidAddressVersionError {
+                        invalid,
+                    }));
+                }
+            };
+
+            let sec_key = secp256k1::SecretKey::from_secret_bytes(*key)
+                .map_err(|_| FromSecretBytesErrorInner::InvalidSecretKey)
+                .map_err(FromSecretBytesError)
+                .map_err(FromWifError::FromSecretBytes)?;
+            let priv_key = match compressed {
+                true => PrivateKey::from_secp(sec_key),
+                false => PrivateKey::from_secp_uncompressed(sec_key),
+            };
+            Ok(Self::new(priv_key, network))
+        })();
+        secp256k1::ffi::non_secure_erase_impl(&mut data, [0u8; 33]);
+        result
     }
 }
 
@@ -2236,6 +2261,23 @@ mod tests {
     use alloc::vec;
 
     use super::*;
+
+    #[test]
+    #[cfg(feature = "alloc")]
+    fn private_key_diagnostics_are_constant() {
+        let first =
+            PrivateKey::from_secp(secp256k1::SecretKey::from_secret_bytes([1; 32]).unwrap());
+        let second = PrivateKey::from_secp_uncompressed(
+            secp256k1::SecretKey::from_secret_bytes([2; 32]).unwrap(),
+        );
+        assert_eq!(alloc::format!("{:?}", first), "PrivateKey(<redacted>)");
+        assert_eq!(alloc::format!("{:?}", first), alloc::format!("{:?}", second));
+
+        let first_wif = WifKey::new(first, NetworkKind::Main);
+        let second_wif = WifKey::new(second, NetworkKind::Test);
+        assert_eq!(alloc::format!("{:?}", first_wif), "WifKey(<redacted>)");
+        assert_eq!(alloc::format!("{:?}", first_wif), alloc::format!("{:?}", second_wif));
+    }
 
     #[test]
     #[cfg(feature = "hex")]

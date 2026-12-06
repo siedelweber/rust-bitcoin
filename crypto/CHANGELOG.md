@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Print a constant `Debug` for `PrivateKey` and `WifKey`, and erase the local key and payload
+  arrays of WIF export and parsing after use.
+
 ## [0.4.0] - 2026-11-03
 
 - Remove uses of `Index` on `secp256k1::SecretKey` [#6871](https://github.com/rust-bitcoin/rust-bitcoin/pull/6871)
