@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Erase `Xpriv`'s local key arrays after decoding, parsing and base58 export, and the HMAC
+  outputs of master-key generation and child derivation once the new key is formed.
 - BREAKING: `Xpriv` no longer implements `Display`; use `fmt_base58` or `to_base58` for an
   explicit private-key export. Its serde string is unchanged. `Xpriv`, `XprivParts`, and `Bip32Seed`
   print a constant `Debug`.

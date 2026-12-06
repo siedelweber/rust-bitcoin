@@ -1185,9 +1185,7 @@ impl WifKey {
         let mut ret = [0; 34];
         ret[0] = if self.network_kind.is_mainnet() { 128 } else { 239 };
 
-        let mut secret = self.private_key.to_secret_bytes();
-        ret[1..33].copy_from_slice(&secret);
-        secp256k1::ffi::non_secure_erase_impl(&mut secret, [0u8; 32]);
+        ret[1..33].copy_from_slice(self.private_key.as_inner().as_secret_bytes());
         let privkey = if self.private_key.compressed() {
             ret[33] = 1;
             base58::Base58CkString::encode(&ret[..])

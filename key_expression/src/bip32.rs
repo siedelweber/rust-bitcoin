@@ -930,9 +930,9 @@ impl Xpriv {
     fn new_master_inner(network: NetworkKind, seed: &Bip32Seed) -> Self {
         let mut engine = HmacEngine::<sha512::HashEngine>::new(b"Bitcoin seed");
         engine.input(seed.as_bytes());
-        let hmac = engine.finalize();
+        let mut hmac = engine.finalize();
 
-        Self {
+        let result = Self {
             network,
             depth: 0,
             parent_fingerprint: Fingerprint::default(),
@@ -942,7 +942,12 @@ impl Xpriv {
             )
             .expect("cryptographically unreachable"),
             chain_code: ChainCode::from_hmac(hmac),
-        }
+        };
+        secp256k1::ffi::non_secure_erase_impl(
+            &mut hmac,
+            Hmac::<sha512::Hash>::from_byte_array([0u8; 64]),
+        );
+        result
     }
 
     /// Constructs a new ECDSA compressed private key matching internal secret key representation.
@@ -969,6 +974,7 @@ impl Xpriv {
         &self,
         child_number: ChildNumber,
     ) -> Result<Self, MaximumDepthExceededError> {
+        let depth = self.depth.checked_add(1).ok_or(MaximumDepthExceededError {})?;
         let mut engine = HmacEngine::<sha512::HashEngine>::new(&self.chain_code[..]);
         if child_number.is_normal() {
             // Non-hardened key: compute public data and use that.
@@ -980,7 +986,7 @@ impl Xpriv {
         }
 
         engine.input(&u32::from(child_number).to_be_bytes());
-        let hmac: Hmac<sha512::Hash> = engine.finalize();
+        let mut hmac: Hmac<sha512::Hash> = engine.finalize();
         let sk = secp256k1::SecretKey::from_secret_bytes(
             *hmac.as_byte_array().split_array::<32, 32>().0,
         )
@@ -988,14 +994,19 @@ impl Xpriv {
         let tweaked =
             sk.add_secret_tweak(&self.private_key).expect("statistically impossible to hit");
 
-        Ok(Self {
+        let result = Self {
             network: self.network,
-            depth: self.depth.checked_add(1).ok_or(MaximumDepthExceededError {})?,
+            depth,
             parent_fingerprint: self.fingerprint(),
             child_number,
             private_key: tweaked,
             chain_code: ChainCode::from_hmac(hmac),
-        })
+        };
+        secp256k1::ffi::non_secure_erase_impl(
+            &mut hmac,
+            Hmac::<sha512::Hash>::from_byte_array([0u8; 64]),
+        );
+        Ok(result)
     }
 
     /// Derives an extended private key from a path.
@@ -1412,7 +1423,7 @@ impl Common {
         let (&depth, data) = data.split_first::<73>();
         let (&parent_fingerprint, data) = data.split_array::<4, 69>();
         let (&child_number, data) = data.split_array::<4, 65>();
-        let (&chain_code, &key) = data.split_array::<32, 33>();
+        let (&chain_code, key) = data.split_array::<32, 33>();
 
         let parent_fingerprint = parent_fingerprint.into();
         let child_number = u32::from_be_bytes(child_number).into();
@@ -1429,7 +1440,7 @@ impl Common {
             parent_fingerprint,
             child_number,
             chain_code: chain_code.into(),
-            key,
+            key: *key,
         })
     }
 }
