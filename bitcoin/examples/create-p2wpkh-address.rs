@@ -4,6 +4,7 @@ use bitcoin::{Address, AddressParams, FullPublicKey};
 /// Generate a P2WPKH (pay-to-witness-public-key-hash) address and print it.
 fn main() {
     // Generate secp256k1 public and private key pair.
+    #[allow(deprecated)]
     let (_secret_key, public_key) = secp256k1::generate_keypair(&mut rand::rng());
 
     // Create a compressed Bitcoin public key from the secp256k1 public key.

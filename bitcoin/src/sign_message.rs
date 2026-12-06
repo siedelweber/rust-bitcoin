@@ -65,9 +65,13 @@ mod message_signing {
             if bytes[0] < 27 {
                 return Err(secp256k1::Error::InvalidRecoveryId);
             };
-            let recid = RecoveryId::try_from(i32::from((bytes[0] - 27) & 0x03))?;
+            let recid = RecoveryId::try_from(i32::from((bytes[0] - 27) & 0x03))
+                .map_err(|_| secp256k1::Error::InvalidRecoveryId)?;
+            let mut compact = [0u8; 64];
+            compact.copy_from_slice(&bytes[1..]);
             Ok(Self {
-                signature: RecoverableSignature::from_compact(&bytes[1..], recid)?,
+                signature: RecoverableSignature::from_compact(compact, recid)
+                    .map_err(|_| secp256k1::Error::InvalidSignature)?,
                 compressed: ((bytes[0] - 27) & 0x04) != 0,
             })
         }
@@ -181,7 +185,7 @@ pub fn sign(msg: impl AsRef<[u8]>, privkey: &PrivateKey) -> MessageSignature {
     let secp_key = secp256k1::SecretKey::from_secret_bytes(privkey.to_secret_bytes())
         .expect("to_secret_bytes yields underlying valid secp bytes");
     MessageSignature::new(
-        secp256k1::ecdsa::RecoverableSignature::sign_ecdsa_recoverable(msg_to_sign, &secp_key),
+        secp256k1::ecdsa::RecoverableSignature::sign_deterministic(msg_to_sign, &secp_key),
         privkey.compressed(),
     )
 }
@@ -272,7 +276,7 @@ mod tests {
         let secp_key = secp256k1::SecretKey::from_secret_bytes(privkey.to_secret_bytes())
             .expect("to_secret_bytes yields underlying valid secp bytes");
         let signature = super::MessageSignature::new(
-            secp256k1::ecdsa::RecoverableSignature::sign_ecdsa_recoverable(msg, &secp_key),
+            secp256k1::ecdsa::RecoverableSignature::sign_deterministic(msg, &secp_key),
             privkey.compressed(),
         );
 

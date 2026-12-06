@@ -22,6 +22,10 @@ use_self = "warn"
 [workspace.metadata.rbmt.toolchains]
 stable = "1.97.1"
 
+[patch.crates-io]
+secp256k1 = { git = "https://github.com/siedelweber/rust-secp256k1", rev = "56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2" }
+secp256k1-sys = { git = "https://github.com/siedelweber/rust-secp256k1", rev = "56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2" }
+
 [[bench]]
 name = "base58ck"
 path = "base58/base58ck.rs"

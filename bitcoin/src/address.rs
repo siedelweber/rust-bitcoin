@@ -16,6 +16,7 @@
 //! use bitcoin::{Address, AddressParams, LegacyPublicKey};
 //!
 //! // Generate random key pair.
+//! #[allow(deprecated)]
 //! let (_sk, pk) = secp256k1::generate_keypair(&mut rand::rng());
 //! let public_key = LegacyPublicKey::from_secp(pk); // Or `LegacyPublicKey::from(pk)`.
 //!
