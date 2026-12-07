@@ -9,6 +9,8 @@
 - BREAKING: `Xpriv` and `EncodedXpriv` no longer implement `Display`; use `fmt_base58` or
   `to_base58` for an explicit private-key export. Their serde strings are unchanged.
   `Xpriv`, `EncodedXpriv`, `XprivParts`, and `Bip32Seed` print a constant `Debug`.
+- Erase the local key arrays of `Xpriv` and `EncodedXpriv` base58 parsing and export, and the HMAC
+  outputs of master-key generation and child derivation once the new key is formed.
 - BREAKING: Remove `bip32::KeySource` in favor of `bip32::KeyOrigin`. Replace `(fingerprint, path)`
   construction with `KeyOrigin { fingerprint, path }` and `.0`/`.1` access with `.fingerprint`/`.path`.
   The serde tuple representation is unchanged.
