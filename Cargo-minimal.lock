@@ -663,7 +663,7 @@ dependencies = [
 [[package]]
 name = "secp256k1"
 version = "0.33.1"
-source = "git+https://github.com/siedelweber/rust-secp256k1?rev=56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2#56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2"
+source = "git+https://github.com/siedelweber/rust-secp256k1?rev=bb5d882fef10d460e39992e5351e5b5095e5b429#bb5d882fef10d460e39992e5351e5b5095e5b429"
 dependencies = [
  "arbitrary",
  "getrandom 0.3.0",
@@ -685,7 +685,7 @@ dependencies = [
 [[package]]
 name = "secp256k1-sys"
 version = "0.14.1"
-source = "git+https://github.com/siedelweber/rust-secp256k1?rev=56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2#56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2"
+source = "git+https://github.com/siedelweber/rust-secp256k1?rev=bb5d882fef10d460e39992e5351e5b5095e5b429#bb5d882fef10d460e39992e5351e5b5095e5b429"
 dependencies = [
  "cc",
 ]
