@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 
+#[cfg(feature = "alloc")]
+use alloc::string::{String, ToString as _};
 use core::fmt;
 use core::str::FromStr;
 
@@ -18,8 +20,8 @@ use super::{
 /// The payload follows BIP-0032. Only the two standard private-key versions can be converted to
 /// [`Xpriv`]. This type does not infer a network or script policy from other versions.
 ///
-/// `Debug` redacts the private key. Display, binary encoding, and string serde expose it, just
-/// as they do with [`Xpriv`].
+/// `Debug` is constant. Explicit base58 and binary exports expose the private key,
+/// just as they do with [`Xpriv`].
 #[derive(Clone, PartialEq, Eq)]
 pub struct EncodedXpriv {
     version: [u8; 4],
@@ -69,6 +71,30 @@ impl EncodedXpriv {
         ret[46..78].copy_from_slice(self.private_key.as_secret_bytes());
         ret
     }
+
+    /// Formats this private key as an explicit base58check export.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `fmt` cannot be written to.
+    #[allow(clippy::missing_panics_doc)] // A fixed 78-byte payload fits the encoder's small buffer.
+    pub fn fmt_base58(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+        let mut bytes = self.encode();
+        let encoded = base58::Base58CkString::encode(&bytes)
+            .expect("78 bytes encode to less than the length limit");
+        secp256k1::ffi::non_secure_erase_impl(&mut bytes, [0u8; 78]);
+        fmt.write_str(encoded.as_str())
+    }
+
+    /// Returns an explicit base58check text export of this private key.
+    #[cfg(feature = "alloc")]
+    pub fn to_base58(&self) -> String {
+        struct Base58String<'a>(&'a EncodedXpriv);
+        impl fmt::Display for Base58String<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { self.0.fmt_base58(f) }
+        }
+        Base58String(self).to_string()
+    }
 }
 
 impl From<Xpriv> for EncodedXpriv {
@@ -102,38 +128,41 @@ impl TryFrom<EncodedXpriv> for Xpriv {
 }
 
 impl fmt::Debug for EncodedXpriv {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.debug_struct("EncodedXpriv")
-            .field("version", &self.version)
-            .field("depth", &self.depth)
-            .field("parent_fingerprint", &self.parent_fingerprint)
-            .field("child_number", &self.child_number)
-            .field("chain_code", &self.chain_code)
-            .field("private_key", &"[SecretKey]")
-            .finish()
-    }
-}
-
-impl fmt::Display for EncodedXpriv {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        base58::Base58CkString::encode(&self.encode())
-            .expect("78 bytes encode to less than the length limit")
-            .fmt(f)
-    }
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { f.write_str("EncodedXpriv(<redacted>)") }
 }
 
 impl FromStr for EncodedXpriv {
     type Err = ParseEncodedXprivError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let data = base58::decode_check_to_array::<78>(s).map_err(Self::Err::Base58)?;
-        Self::from_byte_array(&data).map_err(Self::Err::Decode)
+        let mut data = base58::decode_check_to_array::<78>(s).map_err(Self::Err::Base58)?;
+        let result = Self::from_byte_array(&data).map_err(Self::Err::Decode);
+        secp256k1::ffi::non_secure_erase_impl(&mut data, [0u8; 78]);
+        result
     }
 }
 
 #[cfg(feature = "alloc")]
 #[cfg(feature = "serde")]
-internals::serde_string_impl!(EncodedXpriv, "a version-preserving extended private key");
+internals::serde_string_deserialize_impl!(
+    EncodedXpriv,
+    "a version-preserving extended private key"
+);
+
+#[cfg(feature = "alloc")]
+#[cfg(feature = "serde")]
+impl serde::Serialize for EncodedXpriv {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        struct ExplicitBase58<'a>(&'a EncodedXpriv);
+        impl fmt::Display for ExplicitBase58<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { self.0.fmt_base58(f) }
+        }
+        serializer.collect_str(&ExplicitBase58(self))
+    }
+}
 
 #[cfg(feature = "arbitrary")]
 impl<'a> Arbitrary<'a> for EncodedXpriv {

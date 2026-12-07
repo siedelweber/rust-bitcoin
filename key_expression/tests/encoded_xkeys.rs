@@ -45,7 +45,7 @@ fn arbitrary_versions_round_trip_without_canonicalizing() {
         assert_eq!(encoded.version_bytes(), version);
         assert_eq!(encoded.encode(), private);
         assert_eq!(private_text.as_str().parse::<EncodedXpriv>().unwrap(), encoded);
-        assert_eq!(encoded.to_string(), private_text.as_str());
+        assert_eq!(encoded.to_base58(), private_text.as_str());
         assert_eq!(Xpriv::try_from(encoded).unwrap_err().version_bytes(), version);
         assert!(matches!(
             private_text.as_str().parse::<Xpriv>(),
@@ -158,6 +158,7 @@ fn private_debug_does_not_reveal_the_scalar() {
     assert_ne!(key, other_key);
     assert_eq!(format!("{key:?}"), format!("{other_key:?}"));
     assert_eq!(format!("{key:#?}"), format!("{other_key:#?}"));
+    assert_eq!(format!("{key:?}"), "EncodedXpriv(<redacted>)");
 }
 
 #[test]

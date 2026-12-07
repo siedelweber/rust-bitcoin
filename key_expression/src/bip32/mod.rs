@@ -9,6 +9,8 @@ mod encoded;
 pub mod error;
 
 #[cfg(feature = "alloc")]
+use alloc::string::{String, ToString as _};
+#[cfg(feature = "alloc")]
 use alloc::vec;
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
@@ -21,7 +23,7 @@ use core::{fmt, slice};
 use arbitrary::{Arbitrary, Unstructured};
 use crypto::key::{FullPublicKey, Keypair, PrivateKey, XOnlyPublicKey};
 use crypto::secp256k1;
-use hashes::{hash160, hash_newtype, sha256, sha512, Hash, HashEngine, Hmac, HmacEngine};
+use hashes::{hash160, hash_newtype, sha512, Hash, HashEngine, Hmac, HmacEngine};
 use internals::array::ArrayExt;
 use network::NetworkKind;
 
@@ -131,11 +133,7 @@ impl<'a> TryFrom<&'a [u8]> for &'a Bip32Seed {
 }
 
 impl fmt::Debug for Bip32Seed {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let hash = sha256::Hash::hash(self.as_bytes());
-        let id = u32::from_be_bytes(*hash.as_byte_array().sub_array::<0, 4>());
-        write!(f, "Bip32Seed(sha256={:08x})", id)
-    }
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { f.write_str("Bip32Seed(<redacted>)") }
 }
 
 impl PartialEq for Bip32Seed {
@@ -173,7 +171,7 @@ impl_bip32_seed_from_array!(
 /// Read metadata through the getters. Use checked [`Self::from_parts`] construction and
 /// [`Self::to_parts`] for component access, including the raw private key.
 ///
-/// `Debug` hides only the private-key field; metadata, including the chain code, remains visible.
+/// `Debug` is constant for all extended private keys.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Xpriv {
     /// The network this key is to be used on
@@ -191,19 +189,25 @@ pub struct Xpriv {
 }
 #[cfg(feature = "alloc")]
 #[cfg(feature = "serde")]
-internals::serde_string_impl!(Xpriv, "a BIP-0032 extended private key");
+internals::serde_string_deserialize_impl!(Xpriv, "a BIP-0032 extended private key");
+
+#[cfg(feature = "alloc")]
+#[cfg(feature = "serde")]
+impl serde::Serialize for Xpriv {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        struct ExplicitBase58<'a>(&'a Xpriv);
+        impl fmt::Display for ExplicitBase58<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { self.0.fmt_base58(f) }
+        }
+        serializer.collect_str(&ExplicitBase58(self))
+    }
+}
 
 impl fmt::Debug for Xpriv {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.debug_struct("Xpriv")
-            .field("network", &self.network)
-            .field("depth", &self.depth)
-            .field("parent_fingerprint", &self.parent_fingerprint)
-            .field("child_number", &self.child_number)
-            .field("chain_code", &self.chain_code)
-            .field("private_key", &"[SecretKey]")
-            .finish()
-    }
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { f.write_str("Xpriv(<redacted>)") }
 }
 
 /// Extended public key
@@ -232,7 +236,7 @@ internals::serde_string_impl!(Xpub, "a BIP-0032 extended public key");
 /// Unchecked components of an [`Xpriv`].
 ///
 /// [`Xpriv::from_parts`] checks master-key metadata, but does not verify ancestry or derivation.
-/// `Debug` hides only the private-key field; metadata, including the chain code, remains visible.
+/// `Debug` is constant for all extended private key components.
 ///
 /// # Examples
 ///
@@ -265,16 +269,7 @@ pub struct XprivParts {
 }
 
 impl fmt::Debug for XprivParts {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.debug_struct("XprivParts")
-            .field("network", &self.network)
-            .field("depth", &self.depth)
-            .field("parent_fingerprint", &self.parent_fingerprint)
-            .field("child_number", &self.child_number)
-            .field("chain_code", &self.chain_code)
-            .field("private_key", &"[SecretKey]")
-            .finish()
-    }
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { f.write_str("XprivParts(<redacted>)") }
 }
 
 /// Unchecked components of an [`Xpub`].
@@ -1095,6 +1090,30 @@ impl Xpriv {
         }
     }
 
+    /// Formats this private key as an explicit base58check export.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `fmt` cannot be written to.
+    #[allow(clippy::missing_panics_doc)] // A fixed 78-byte payload fits the encoder's small buffer.
+    pub fn fmt_base58(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+        let mut bytes = self.encode();
+        let encoded = base58::Base58CkString::encode(&bytes)
+            .expect("78 bytes encode to less than the length limit");
+        secp256k1::ffi::non_secure_erase_impl(&mut bytes, [0u8; 78]);
+        fmt.write_str(encoded.as_str())
+    }
+
+    /// Returns an explicit base58check text export of this private key.
+    #[cfg(feature = "alloc")]
+    pub fn to_base58(&self) -> String {
+        struct Base58String<'a>(&'a Xpriv);
+        impl fmt::Display for Base58String<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { self.0.fmt_base58(f) }
+        }
+        Base58String(self).to_string()
+    }
+
     /// Returns the HASH160 of the public key belonging to the xpriv
     pub fn identifier(&self) -> XKeyIdentifier { Xpub::from_xpriv(self).identifier() }
 
@@ -1332,21 +1351,14 @@ impl Xpub {
     }
 }
 
-impl fmt::Display for Xpriv {
-    fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
-        base58::Base58CkString::encode(&self.encode())
-            .expect("78 bytes encode to less than the length limit")
-            .fmt(fmt)
-    }
-}
-
 impl FromStr for Xpriv {
     type Err = ParseXprivError;
 
     fn from_str(inp: &str) -> Result<Self, ParseXprivError> {
-        let data = base58::decode_check_to_array::<78>(inp).map_err(ParseXprivError::Base58)?;
-
-        Self::decode(&data).map_err(ParseXprivError::Decode)
+        let mut data = base58::decode_check_to_array::<78>(inp).map_err(ParseXprivError::Base58)?;
+        let result = Self::decode(&data).map_err(ParseXprivError::Decode);
+        secp256k1::ffi::non_secure_erase_impl(&mut data, [0u8; 78]);
+        result
     }
 }
 
@@ -1594,6 +1606,18 @@ mod tests {
     }
 
     #[test]
+    fn xpriv_has_no_implicit_display() {
+        trait AmbiguousIfDisplay<A> {
+            fn check() {}
+        }
+        impl<T: ?Sized> AmbiguousIfDisplay<()> for T {}
+        impl<T: ?Sized + fmt::Display> AmbiguousIfDisplay<u8> for T {}
+
+        let _: fn() = <Xpriv as AmbiguousIfDisplay<_>>::check;
+        let _: fn() = <EncodedXpriv as AmbiguousIfDisplay<_>>::check;
+    }
+
+    #[test]
     fn xkey_parts_reject_invalid_master_metadata() {
         let xpriv = Xpriv::new_master(NetworkKind::Main, [1; 32]).to_parts();
         let xpub = Xpriv::from_parts(xpriv.clone()).unwrap().to_xpub().to_parts();
@@ -1692,7 +1716,7 @@ mod tests {
     }
 
     #[test]
-    fn xpriv_debug_redacts_private_key() {
+    fn xpriv_and_parts_debug_are_constant() {
         let parts = XprivParts {
             network: NetworkKind::Main,
             depth: 0,
@@ -1719,13 +1743,15 @@ mod tests {
             XprivParts { child_number: ChildNumber::ONE_NORMAL, ..parts.clone() },
             XprivParts { chain_code: ChainCode::from([4; 32]), ..parts.clone() },
         ] {
-            assert_ne!(format!("{:?}", parts), format!("{:?}", other_metadata));
-            assert_ne!(format!("{:#?}", parts), format!("{:#?}", other_metadata));
+            assert_eq!(format!("{:?}", parts), format!("{:?}", other_metadata));
+            assert_eq!(format!("{:#?}", parts), format!("{:#?}", other_metadata));
         }
 
+        assert_eq!(format!("{:?}", parts), "XprivParts(<redacted>)");
         let other_depth = Xpriv::from_parts(XprivParts { depth: 1, ..parts }).unwrap();
-        assert_ne!(format!("{:?}", xpriv), format!("{:?}", other_depth));
-        assert_ne!(format!("{:#?}", xpriv), format!("{:#?}", other_depth));
+        assert_eq!(format!("{:?}", xpriv), format!("{:?}", other_depth));
+        assert_eq!(format!("{:#?}", xpriv), format!("{:#?}", other_depth));
+        assert_eq!(format!("{:?}", xpriv), "Xpriv(<redacted>)");
     }
 
     #[cfg(feature = "arbitrary")]
@@ -1987,7 +2013,7 @@ mod tests {
         let path = path.as_relative();
 
         // Check derivation convenience methods for Xpriv.
-        assert_eq!(&sk.derive_from_path(path).unwrap().to_string()[..], expected_sk);
+        assert_eq!(&sk.derive_from_path(path).unwrap().to_base58()[..], expected_sk);
 
         // Check derivation convenience method for Xpub, should error
         // appropriately if any ChildNumber is hardened
@@ -2025,7 +2051,7 @@ mod tests {
         // Check result against expected base58
         let sk = Xpriv::from_parts(sk.to_parts()).unwrap();
         let pk = Xpub::from_parts(pk.to_parts()).unwrap();
-        assert_eq!(&sk.to_string()[..], expected_sk);
+        assert_eq!(&sk.to_base58()[..], expected_sk);
         assert_eq!(&pk.to_string()[..], expected_pk);
         // Check decoded base58 against result
         let decoded_sk = expected_sk.parse::<Xpriv>();
@@ -2208,6 +2234,20 @@ mod tests {
         assert_eq!(Xpriv::from_byte_array(&xpriv.encode()), Ok(xpriv));
         assert_eq!(Xpub::decode(&xpub.encode()), Ok(xpub));
         assert_eq!(Xpub::from_byte_array(&xpub.encode()), Ok(xpub));
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn xpriv_explicit_base58_keeps_serde_text_and_binary() {
+        let vector = "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi";
+        let key = vector.parse::<Xpriv>().unwrap();
+        assert_eq!(key.to_base58(), vector);
+        let json = serde_json::to_string(&key).unwrap();
+        assert_eq!(json, format!("\"{vector}\""));
+        assert_eq!(serde_json::from_str::<Xpriv>(&json).unwrap(), key);
+        let binary = bincode::serialize(&key).unwrap();
+        assert_eq!(binary, bincode::serialize(&vector).unwrap());
+        assert_eq!(bincode::deserialize::<Xpriv>(&binary).unwrap(), key);
     }
 
     #[test]
@@ -2434,6 +2474,9 @@ mod tests {
         let arr = [0xABu8; 32];
         let seed: &Bip32Seed = (&arr).into();
         let rendered = alloc::format!("{:?}", seed);
-        assert_eq!(rendered, "Bip32Seed(sha256=9a2db2e2)");
+        assert_eq!(rendered, "Bip32Seed(<redacted>)");
+        let other_bytes = [8u8; 32];
+        let other: &Bip32Seed = (&other_bytes).into();
+        assert_eq!(rendered, alloc::format!("{:?}", other));
     }
 }
