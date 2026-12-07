@@ -145,3 +145,7 @@ used_underscore_items = "warn"
 verbose_bit_mask = "warn"
 wildcard_imports = "warn"
 zero_sized_map_values = "warn"
+
+[patch.crates-io]
+secp256k1 = { git = "https://github.com/siedelweber/rust-secp256k1", rev = "56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2" }
+secp256k1-sys = { git = "https://github.com/siedelweber/rust-secp256k1", rev = "56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2" }

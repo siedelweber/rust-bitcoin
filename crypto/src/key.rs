@@ -525,6 +525,7 @@ impl Keypair {
     #[cfg(feature = "rand")]
     #[cfg(feature = "std")]
     pub fn generate() -> Self {
+        #[allow(deprecated)]
         let kp = secp256k1::Keypair::new(&mut rand::rng());
         Self::from_secp(kp)
     }
@@ -573,7 +574,7 @@ impl Keypair {
     pub fn raw_bip340_sign(&self, msg: &[u8]) -> secp256k1::schnorr::Signature {
         #[cfg(not(all(feature = "rand", feature = "std")))]
         {
-            secp256k1::schnorr::sign_no_aux_rand(msg, self.as_inner())
+            secp256k1::schnorr::sign_deterministic(msg, self.as_inner())
         }
         #[cfg(feature = "rand")]
         #[cfg(feature = "std")]
@@ -1032,6 +1033,7 @@ impl PrivateKey {
     #[cfg(feature = "std")]
     #[inline]
     pub fn generate() -> Self {
+        #[allow(deprecated)]
         let secret_key = secp256k1::SecretKey::new(&mut rand::rng());
         Self::from_secp(secret_key)
     }
@@ -1753,7 +1755,9 @@ pub mod error {
     ///
     /// [`Keypair`]: super::Keypair
     #[derive(Debug, Clone, PartialEq, Eq)]
-    pub struct ParseKeypairError(pub(super) secp256k1::Error);
+    pub struct ParseKeypairError(
+        pub(super) secp256k1::FromHexError<secp256k1::InvalidSecretKeyError>,
+    );
 
     impl From<Infallible> for ParseKeypairError {
         #[inline]

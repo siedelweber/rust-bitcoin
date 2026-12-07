@@ -35,7 +35,7 @@ version = "0.5.0"
 dependencies = [
  "bitcoin-internals 0.8.2",
  "bitcoin_hashes 1.2.0",
- "hex-conservative 1.1.0",
+ "hex-conservative 1.3.0",
 ]
 
 [[package]]
@@ -99,8 +99,8 @@ dependencies = [
  "bitcoin-units 0.7.0",
  "bitcoin_hashes 1.2.0",
  "bitcoinconsensus",
- "hex-conservative 1.1.0",
- "secp256k1 0.33.0",
+ "hex-conservative 1.3.0",
+ "secp256k1 0.33.1",
  "serde",
  "serde_json",
  "serde_test",
@@ -130,7 +130,7 @@ dependencies = [
  "bitcoin-internals 0.8.2",
  "bitcoin-primitives",
  "bitcoin_hashes 1.2.0",
- "hex-conservative 1.1.0",
+ "hex-conservative 1.3.0",
  "serde_json",
 ]
 
@@ -148,7 +148,7 @@ name = "bitcoin-consensus-encoding"
 version = "1.3.0"
 dependencies = [
  "bitcoin-internals 0.8.2",
- "hex-conservative 1.1.0",
+ "hex-conservative 1.3.0",
  "serde",
  "serde_json",
 ]
@@ -163,8 +163,8 @@ dependencies = [
  "bitcoin-network-kind",
  "bitcoin-primitives",
  "bitcoin_hashes 1.2.0",
- "hex-conservative 1.1.0",
- "secp256k1 0.33.0",
+ "hex-conservative 1.3.0",
+ "secp256k1 0.33.1",
  "serde",
  "serde_test",
 ]
@@ -232,7 +232,7 @@ dependencies = [
  "bitcoin-internals 0.8.2",
  "bitcoin-network-kind",
  "bitcoin_hashes 1.2.0",
- "hex-conservative 1.1.0",
+ "hex-conservative 1.3.0",
  "serde",
  "serde_json",
 ]
@@ -258,7 +258,7 @@ dependencies = [
  "bitcoin-network-kind",
  "bitcoin-primitives",
  "bitcoin_hashes 1.2.0",
- "hex-conservative 1.1.0",
+ "hex-conservative 1.3.0",
  "serde",
 ]
 
@@ -272,7 +272,7 @@ dependencies = [
  "bitcoin-internals 0.8.2",
  "bitcoin-units 0.7.0",
  "bitcoin_hashes 1.2.0",
- "hex-conservative 1.1.0",
+ "hex-conservative 1.3.0",
  "serde",
  "serde_json",
 ]
@@ -292,7 +292,7 @@ dependencies = [
  "bitcoin-crypto",
  "bitcoin-internals 0.8.2",
  "bitcoin_hashes 1.2.0",
- "secp256k1 0.33.0",
+ "secp256k1 0.33.1",
  "serde",
 ]
 
@@ -347,7 +347,7 @@ dependencies = [
  "bitcoin-consensus-encoding 1.3.0",
  "bitcoin-internals 0.8.2",
  "cpufeatures",
- "hex-conservative 1.1.0",
+ "hex-conservative 1.3.0",
  "serde",
  "serde_test",
 ]
@@ -415,7 +415,7 @@ checksum = "baf1de4339761588bc0619e3cbc0120ee582ebb74b53b4efbf79117bd2da40fd"
 name = "chacha20-poly1305"
 version = "0.3.0"
 dependencies = [
- "hex-conservative 1.1.0",
+ "hex-conservative 1.3.0",
 ]
 
 [[package]]
@@ -486,9 +486,9 @@ dependencies = [
 
 [[package]]
 name = "hex-conservative"
-version = "1.1.0"
+version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7289f6b628ce69fb1a371d0fdcf8ff38cd93ec00e3010eb055d1e044998c8d1"
+checksum = "271e0d19bcb473b6675739a2b536076b24a082316cb5199ad918edce10c599e8"
 dependencies = [
  "arrayvec",
 ]
@@ -586,13 +586,12 @@ dependencies = [
 
 [[package]]
 name = "rand"
-version = "0.9.0"
+version = "0.9.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3779b94aeb87e8bd4e834cee3650289ee9e0d5677f976ecdb6d219e5f4f6cd94"
+checksum = "7ec095654a25171c2124e9e3393a930bddbffdc939556c914957a4c3e0a87166"
 dependencies = [
  "rand_chacha 0.9.0",
  "rand_core 0.9.0",
- "zerocopy",
 ]
 
 [[package]]
@@ -663,13 +662,14 @@ dependencies = [
 
 [[package]]
 name = "secp256k1"
-version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "519be132ce0792413872b1f2606f0fd8cbcf305c7120127704c60085c9bd4d63"
+version = "0.33.1"
+source = "git+https://github.com/siedelweber/rust-secp256k1?rev=56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2#56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2"
 dependencies = [
  "arbitrary",
- "rand 0.9.0",
- "secp256k1-sys 0.14.0",
+ "getrandom 0.3.0",
+ "hex-conservative 1.3.0",
+ "rand 0.9.3",
+ "secp256k1-sys 0.14.1",
  "serde",
 ]
 
@@ -684,9 +684,8 @@ dependencies = [
 
 [[package]]
 name = "secp256k1-sys"
-version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0dba61e98ffcb8aaa452eb2be632df2f54a48f72a8facf8d275ec63610c55b7d"
+version = "0.14.1"
+source = "git+https://github.com/siedelweber/rust-secp256k1?rev=56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2#56efc3b23a5ac3d7cc6b05a9e50648eca955c0a2"
 dependencies = [
  "cc",
 ]
