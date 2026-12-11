@@ -1065,7 +1065,8 @@ impl Xpriv {
             parent_fingerprint,
             child_number,
             chain_code,
-            private_key: secp256k1::SecretKey::from_secret_bytes(*private_key)?,
+            private_key: secp256k1::SecretKey::from_secret_bytes(*private_key)
+                .map_err(|_| secp256k1::Error::InvalidSecretKey)?,
         })
     }
 
@@ -1290,7 +1291,8 @@ impl Xpub {
             parent_fingerprint,
             child_number,
             chain_code,
-            public_key: secp256k1::PublicKey::from_slice(key_bytes)?,
+            public_key: secp256k1::PublicKey::from_slice(key_bytes)
+                .map_err(|_| secp256k1::Error::InvalidPublicKey)?,
         })
     }
 

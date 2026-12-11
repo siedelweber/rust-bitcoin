@@ -48,8 +48,9 @@ impl EncodedXpriv {
             parent_fingerprint,
             child_number,
             chain_code,
-            private_key: secp256k1::SecretKey::from_secret_bytes(*private_key)
-                .map_err(EncodedXprivDecodeError::Secp256k1)?,
+            private_key: secp256k1::SecretKey::from_secret_bytes(*private_key).map_err(|_| {
+                EncodedXprivDecodeError::Secp256k1(secp256k1::Error::InvalidSecretKey)
+            })?,
         })
     }
 
@@ -191,8 +192,9 @@ impl EncodedXpub {
             parent_fingerprint,
             child_number,
             chain_code,
-            public_key: secp256k1::PublicKey::from_slice(key_bytes)
-                .map_err(EncodedXpubDecodeError::Secp256k1)?,
+            public_key: secp256k1::PublicKey::from_slice(key_bytes).map_err(|_| {
+                EncodedXpubDecodeError::Secp256k1(secp256k1::Error::InvalidPublicKey)
+            })?,
         })
     }
 
