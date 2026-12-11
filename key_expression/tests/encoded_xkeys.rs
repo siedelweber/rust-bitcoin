@@ -23,7 +23,7 @@ fn with_version(mut payload: [u8; 78], version: [u8; 4]) -> [u8; 78] {
 #[test]
 fn arbitrary_versions_round_trip_without_canonicalizing() {
     let xpriv = demo_master(NetworkKind::Main).derive_child(ChildNumber::ONE_NORMAL).unwrap();
-    let xpub = xpriv.to_xpub();
+    let xpub = Xpub::from_xpriv(&xpriv);
 
     for version in [[0; 4], CUSTOM_VERSION, [0xff; 4]] {
         let public = with_version(xpub.encode(), version);
@@ -67,7 +67,7 @@ fn arbitrary_versions_round_trip_without_canonicalizing() {
 fn canonical_conversion_requires_a_matching_version_kind() {
     for network in [NetworkKind::Main, NetworkKind::Test] {
         let xpriv = demo_master(network);
-        let xpub = xpriv.to_xpub();
+        let xpub = Xpub::from_xpriv(&xpriv);
         let public = xpub.encode();
         let private = xpriv.encode();
         let pub_version = public[..4].try_into().unwrap();
@@ -77,7 +77,7 @@ fn canonical_conversion_requires_a_matching_version_kind() {
         assert_eq!(EncodedXpub::from(xpub), encoded_pub);
         assert_eq!(Xpub::try_from(encoded_pub).unwrap(), xpub);
         let encoded_priv = EncodedXpriv::from_byte_array(&private).unwrap();
-        assert_eq!(EncodedXpriv::from(xpriv), encoded_priv);
+        assert_eq!(EncodedXpriv::from(xpriv.clone()), encoded_priv);
         assert_eq!(Xpriv::try_from(encoded_priv).unwrap(), xpriv);
 
         let public = with_version(public, priv_version);
@@ -95,7 +95,7 @@ fn canonical_conversion_requires_a_matching_version_kind() {
 #[test]
 fn rejects_invalid_key_material_even_with_an_unknown_version() {
     let xpriv = demo_master(NetworkKind::Main);
-    let mut public = with_version(xpriv.to_xpub().encode(), CUSTOM_VERSION);
+    let mut public = with_version(Xpub::from_xpriv(&xpriv).encode(), CUSTOM_VERSION);
     public[KEY_PREFIX] = 0x02;
     public[KEY_PREFIX + 1..].fill(0xff); // X coordinate outside the field.
     assert!(matches!(
@@ -119,7 +119,7 @@ fn rejects_invalid_key_material_even_with_an_unknown_version() {
 #[test]
 fn rejects_invalid_master_metadata_even_with_an_unknown_version() {
     let xpriv = demo_master(NetworkKind::Main);
-    let xpub = xpriv.to_xpub();
+    let xpub = Xpub::from_xpriv(&xpriv);
     for (offset, byte, expected) in [
         (
             5,
@@ -177,7 +177,7 @@ fn serde_preserves_unknown_versions_as_base58check_strings() {
     }
 
     let xpriv = demo_master(NetworkKind::Main);
-    let public = with_version(xpriv.to_xpub().encode(), CUSTOM_VERSION);
+    let public = with_version(Xpub::from_xpriv(&xpriv).encode(), CUSTOM_VERSION);
     let private = with_version(xpriv.encode(), CUSTOM_VERSION);
     assert_serde(
         &EncodedXpub::from_byte_array(&public).unwrap(),

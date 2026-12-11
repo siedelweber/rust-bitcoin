@@ -20,7 +20,7 @@ use super::{
 ///
 /// `Debug` redacts the private key. Display, binary encoding, and string serde expose it, just
 /// as they do with [`Xpriv`].
-#[derive(Copy, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct EncodedXpriv {
     version: [u8; 4],
     depth: u8,

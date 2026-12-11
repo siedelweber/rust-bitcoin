@@ -5,6 +5,7 @@
 - BIP-0380: Add `key_expression::PublicKeyExpression` for compressed, uncompressed, and BIP-0386
   x-only public keys with an optional key origin.
 - Add `bip32::EncodedXpub` and `bip32::EncodedXpriv` for extended keys with arbitrary version bytes.
+- BREAKING: The re-exported `bip32::Xpriv`, `XprivParts`, and `EncodedXpriv` no longer implement `Copy`.
 - BREAKING: Remove `bip32::KeySource` in favor of `bip32::KeyOrigin`. Replace `(fingerprint, path)`
   construction with `KeyOrigin { fingerprint, path }` and `.0`/`.1` access with `.fingerprint`/`.path`.
   The serde tuple representation is unchanged.

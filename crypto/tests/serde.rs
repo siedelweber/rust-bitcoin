@@ -23,10 +23,10 @@ const COMPRESSED_PUBKEY: &str =
 fn keypair_encodings() {
     let hex = "abababababababababababababababababababababababababababababababab";
     let secp = hex.parse::<secp256k1::Keypair>().unwrap();
-    let keypair = Keypair::from_secp(secp);
+    let keypair = Keypair::from_secp(secp.clone());
     let tweaked = TweakedKeypair::dangerous_assume_tweaked(keypair.clone());
     let readable = [Token::Str(hex)];
-    assert_tokens(&secp.readable(), &readable);
+    assert_tokens(&secp.clone().readable(), &readable);
     assert_tokens(&keypair.clone().readable(), &readable);
     assert_ser_tokens(&tweaked.clone().readable(), &readable);
 

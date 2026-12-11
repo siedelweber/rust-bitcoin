@@ -1160,9 +1160,10 @@ impl PrivateKey {
     #[inline]
     #[must_use]
     pub fn negate(&self) -> Self {
+        let negated = self.as_inner().clone().negate();
         match self.compressed() {
-            true => Self::from_secp(self.as_inner().negate()),
-            false => Self::from_secp_uncompressed(self.as_inner().negate()),
+            true => Self::from_secp(negated),
+            false => Self::from_secp_uncompressed(negated),
         }
     }
 
@@ -2217,9 +2218,6 @@ impl<'a> Arbitrary<'a> for XOnlyPublicKey {
 mod tests {
     #[cfg(feature = "hex")]
     #[cfg(feature = "alloc")]
-    use alloc::format;
-    #[cfg(feature = "hex")]
-    #[cfg(feature = "alloc")]
     use alloc::string::ToString;
     #[cfg(feature = "hex")]
     #[cfg(feature = "alloc")]
@@ -2562,8 +2560,7 @@ mod tests {
             Keypair::from_private_key(&sk)
         };
 
-        // Use secp256k1::DisplaySecret, since no key type implements Display
-        let encoded = format!("{}", keypair.as_inner().display_secret());
+        let encoded = keypair.to_secret_bytes().as_hex().to_string();
         let decoded = encoded.parse::<Keypair>().unwrap();
         assert_eq!(decoded, keypair);
     }

@@ -6,6 +6,8 @@
   with an optional key origin. Supports parsing, canonical formatting, and string serde.
 - Add `bip32::EncodedXpub` and `bip32::EncodedXpriv` to preserve arbitrary extended-key version
   bytes in binary, Base58Check, and serde round trips without assigning them script semantics.
+- BREAKING: `Xpriv`, `XprivParts`, and `EncodedXpriv` no longer implement `Copy`; clone an owned
+  value explicitly when it must be retained.
 - BREAKING: Remove `bip32::KeySource` in favor of `bip32::KeyOrigin`. Replace `(fingerprint, path)`
   construction with `KeyOrigin { fingerprint, path }` and `.0`/`.1` access with `.fingerprint`/`.path`.
   The serde tuple representation is unchanged.

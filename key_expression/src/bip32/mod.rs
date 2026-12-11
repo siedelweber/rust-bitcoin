@@ -174,7 +174,7 @@ impl_bip32_seed_from_array!(
 /// [`Self::to_parts`] for component access, including the raw private key.
 ///
 /// `Debug` hides only the private-key field; metadata, including the chain code, remains visible.
-#[derive(Copy, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Xpriv {
     /// The network this key is to be used on
     network: NetworkKind,
@@ -245,10 +245,10 @@ internals::serde_string_impl!(Xpub, "a BIP-0032 extended public key");
 ///     private_key: SecretKey::from_secret_bytes([1; 32]).unwrap(),
 ///     ..key.to_parts()
 /// };
-/// let rebuilt = Xpriv::from_parts(parts).unwrap();
+/// let rebuilt = Xpriv::from_parts(parts.clone()).unwrap();
 /// assert_eq!(rebuilt.to_parts(), parts);
 /// ```
-#[derive(Copy, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct XprivParts {
     /// The network this key is to be used on.
     pub network: NetworkKind,
@@ -1001,7 +1001,7 @@ impl Xpriv {
         )
         .expect("statistically impossible to hit");
         let tweaked =
-            sk.add_tweak(&self.private_key.into()).expect("statistically impossible to hit");
+            sk.add_secret_tweak(&self.private_key).expect("statistically impossible to hit");
 
         Ok(Self {
             network: self.network,
@@ -1022,7 +1022,7 @@ impl Xpriv {
         &self,
         path: P,
     ) -> Result<Self, MaximumDepthExceededError> {
-        let mut sk: Self = *self;
+        let mut sk: Self = self.clone();
         for cnum in path.as_ref() {
             sk = sk.derive_child(*cnum)?;
         }
@@ -1584,9 +1584,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn xpriv_and_parts_are_not_copy() {
+        trait AmbiguousIfCopy<A> {
+            fn check() {}
+        }
+        impl<T: ?Sized> AmbiguousIfCopy<()> for T {}
+        impl<T: Copy> AmbiguousIfCopy<u8> for T {}
+
+        let _: fn() = <Xpriv as AmbiguousIfCopy<_>>::check;
+        let _: fn() = <XprivParts as AmbiguousIfCopy<_>>::check;
+        let _: fn() = <EncodedXpriv as AmbiguousIfCopy<_>>::check;
+    }
+
+    #[test]
     fn xkey_parts_reject_invalid_master_metadata() {
         let xpriv = Xpriv::new_master(NetworkKind::Main, [1; 32]).to_parts();
-        let xpub = Xpriv::from_parts(xpriv).unwrap().to_xpub().to_parts();
+        let xpub = Xpriv::from_parts(xpriv.clone()).unwrap().to_xpub().to_parts();
         for (parent_fingerprint, child_number, expected) in [
             (
                 Fingerprint::from([1; 4]),
@@ -1614,7 +1627,7 @@ mod tests {
             ),
         ] {
             assert_eq!(
-                Xpriv::from_parts(XprivParts { parent_fingerprint, child_number, ..xpriv })
+                Xpriv::from_parts(XprivParts { parent_fingerprint, child_number, ..xpriv.clone() })
                     .unwrap_err(),
                 expected
             );
@@ -1629,7 +1642,7 @@ mod tests {
     #[test]
     fn xkey_parts_accept_unrestricted_nonmaster_metadata() {
         let xpriv = Xpriv::new_master(NetworkKind::Test, [1; 32]).to_parts();
-        let xpub = Xpriv::from_parts(xpriv).unwrap().to_xpub().to_parts();
+        let xpub = Xpriv::from_parts(xpriv.clone()).unwrap().to_xpub().to_parts();
         for (depth, parent_fingerprint, child_number) in [
             (0, Fingerprint::default(), ChildNumber::ZERO_NORMAL), // Valid master control.
             (1, Fingerprint::default(), ChildNumber::ZERO_NORMAL),
@@ -1640,7 +1653,7 @@ mod tests {
                 parent_fingerprint,
                 child_number,
                 chain_code: ChainCode::from([0; 32]),
-                ..xpriv
+                ..xpriv.clone()
             };
             let public_parts = XpubParts {
                 depth,
@@ -1649,9 +1662,9 @@ mod tests {
                 chain_code: ChainCode::from([0; 32]),
                 ..xpub
             };
-            let private_key = Xpriv::from_parts(private_parts).unwrap();
+            let private_key = Xpriv::from_parts(private_parts.clone()).unwrap();
             let public_key = Xpub::from_parts(public_parts).unwrap();
-            assert_eq!(private_key.to_parts(), private_parts);
+            assert_eq!(private_key.clone().to_parts(), private_parts);
             assert_eq!(public_key.to_parts(), public_parts);
             assert_eq!(Xpriv::decode(&private_key.encode()), Ok(private_key));
             assert_eq!(Xpub::decode(&public_key.encode()), Ok(public_key));
@@ -1695,19 +1708,19 @@ mod tests {
             private_key: secp256k1::SecretKey::from_secret_bytes([2; 32]).unwrap(),
             ..parts
         };
-        let xpriv = Xpriv::from_parts(parts).unwrap();
-        let other_key = Xpriv::from_parts(other_parts).unwrap();
+        let xpriv = Xpriv::from_parts(parts.clone()).unwrap();
+        let other_key = Xpriv::from_parts(other_parts.clone()).unwrap();
 
         assert_eq!(format!("{:?}", parts), format!("{:?}", other_parts));
         assert_eq!(format!("{:#?}", parts), format!("{:#?}", other_parts));
         assert_eq!(format!("{:?}", xpriv), format!("{:?}", other_key));
         assert_eq!(format!("{:#?}", xpriv), format!("{:#?}", other_key));
         for other_metadata in [
-            XprivParts { network: NetworkKind::Test, ..parts },
-            XprivParts { depth: 1, ..parts },
-            XprivParts { parent_fingerprint: Fingerprint::from([1; 4]), ..parts },
-            XprivParts { child_number: ChildNumber::ONE_NORMAL, ..parts },
-            XprivParts { chain_code: ChainCode::from([4; 32]), ..parts },
+            XprivParts { network: NetworkKind::Test, ..parts.clone() },
+            XprivParts { depth: 1, ..parts.clone() },
+            XprivParts { parent_fingerprint: Fingerprint::from([1; 4]), ..parts.clone() },
+            XprivParts { child_number: ChildNumber::ONE_NORMAL, ..parts.clone() },
+            XprivParts { chain_code: ChainCode::from([4; 32]), ..parts.clone() },
         ] {
             assert_ne!(format!("{:?}", parts), format!("{:?}", other_metadata));
             assert_ne!(format!("{:#?}", parts), format!("{:#?}", other_metadata));
@@ -2194,7 +2207,7 @@ mod tests {
         let xpriv = "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi".parse::<Xpriv>().unwrap();
         let xpub = Xpub::from_xpriv(&xpriv);
 
-        assert_eq!(Xpriv::decode(&xpriv.encode()), Ok(xpriv));
+        assert_eq!(Xpriv::decode(&xpriv.encode()), Ok(xpriv.clone()));
         assert_eq!(Xpriv::from_byte_array(&xpriv.encode()), Ok(xpriv));
         assert_eq!(Xpub::decode(&xpub.encode()), Ok(xpub));
         assert_eq!(Xpub::from_byte_array(&xpub.encode()), Ok(xpub));
