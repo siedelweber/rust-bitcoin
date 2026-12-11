@@ -5,6 +5,8 @@
 - Change the Serde representation of ECDSA and Taproot signatures to their Bitcoin
   signature encoding, expressed as hex strings in human-readable formats and bytes
   in binary formats. Previously stored Serde data uses the two-field struct format.
+- Print a constant `Debug` for `PrivateKey` and `WifKey`, and erase the local key and payload
+  arrays of WIF export and parsing after use.
 
 ## [0.4.0] - 2026-11-03
 

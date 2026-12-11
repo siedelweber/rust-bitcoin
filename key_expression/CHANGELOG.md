@@ -8,6 +8,9 @@
   bytes in binary, Base58Check, and serde round trips without assigning them script semantics.
 - BREAKING: `Xpriv`, `XprivParts`, and `EncodedXpriv` no longer implement `Copy`; clone an owned
   value explicitly when it must be retained.
+- BREAKING: `Xpriv` and `EncodedXpriv` no longer implement `Display`; use `fmt_base58` or
+  `to_base58` for an explicit private-key export. Their serde strings are unchanged.
+  `Xpriv`, `EncodedXpriv`, `XprivParts`, and `Bip32Seed` print a constant `Debug`.
 - BREAKING: Remove `bip32::KeySource` in favor of `bip32::KeyOrigin`. Replace `(fingerprint, path)`
   construction with `KeyOrigin { fingerprint, path }` and `.0`/`.1` access with `.fingerprint`/`.path`.
   The serde tuple representation is unchanged.
